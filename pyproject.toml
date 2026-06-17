@@ -1,0 +1,25 @@
+[project]
+name = "CompGrafica"
+version = "0.1.0"
+description = "Clone de Flappy Bird com IA (DQN) que aprende a jogar, renderizado em OpenGL"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "glfw>=2.10.0",
+    "neat-python>=2.0.0",
+    "numpy>=2.4.6",
+    "pillow>=12.2.0",
+    "pyopengl>=3.1.10",
+    "pyopengl-accelerate>=3.1.10",
+    "torch>=2.7.0",
+]
+
+# Indice oficial do PyTorch para CUDA 12.8
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+# Roteia o torch para esse indice (e nao para o PyPI)
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu128" }]

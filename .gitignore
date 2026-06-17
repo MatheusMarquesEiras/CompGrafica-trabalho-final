@@ -1,0 +1,12 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.DS_Store
+
+# Checkpoints gerados pelo treino (mantemos a pasta via .gitkeep)
+runs/**/*.pt
+runs/**/index.json
+runs/neat/neat-pop-*
+.claude
