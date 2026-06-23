@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 import numpy as np
+from OpenGL.GL import glDeleteTextures
 
 from ..config import Config
 from ..game.simulation import FlappyGame
@@ -18,6 +19,7 @@ from ..agent.dqn import DQNAgent
 from ..checkpoints.manager import CheckpointManager
 from .window import Window
 from .renderer import Renderer
+from . import glutils
 
 
 def _make_agent(cfg: Config, payload: dict):
@@ -48,6 +50,10 @@ def run_demo(cfg: Config, checkpoint: str | Path) -> None:
 
     state = game.reset()
     frame_time = 1.0 / cfg.fps
+
+    score_tex = score_tw = score_th = None
+    last_score = -1
+
     while not window.should_close():
         start = time.perf_counter()
         if game.alive:
@@ -56,10 +62,25 @@ def run_demo(cfg: Config, checkpoint: str | Path) -> None:
             if done:
                 time.sleep(0.6)
                 state = game.reset()
+                last_score = -1
+
+        # Atualiza textura do score apenas quando muda
+        if game.score != last_score:
+            if score_tex is not None:
+                glDeleteTextures(1, [score_tex])
+            score_tex, score_tw, score_th = glutils.make_text_texture(
+                f"Canos: {game.score}", 36,
+                fg=(255, 245, 60, 255), sh=(0, 0, 0, 200))
+            last_score = game.score
+
         renderer.render(game)
-        # TODO: desenhar na tela a geracao (payload["episode"]) e o score atual.
+        if score_tex:
+            renderer.draw_sprite(score_tex, 10, 10, score_tw, score_th)
         window.swap_and_poll()
         time.sleep(max(0.0, frame_time - (time.perf_counter() - start)))
+
+    if score_tex is not None:
+        glDeleteTextures(1, [score_tex])
     window.close()
 
 
@@ -75,15 +96,26 @@ def run_evolution(cfg: Config, seconds_each: float = 5.0) -> None:
     renderer = Renderer(cfg.game, cfg.assets_dir)
     frame_time = 1.0 / cfg.fps
 
+    info_tex = info_tw = info_th = None
+    score_tex = score_tw = score_th = None
+    last_score = -1
+
     for path in sequence:
         payload = ckpt.load(path)
         agent = _make_agent(cfg, payload)
         algo = payload.get("extra", {}).get("algo", "dqn").upper()
+        gen  = payload["episode"]
         game = FlappyGame(cfg.game, np.random.default_rng(cfg.seed))
         state = game.reset()
         deadline = time.perf_counter() + seconds_each
-        print(f"[{algo}] geracao {payload['episode']} "
-              f"(score no treino: {payload['score']})")
+        last_score = -1
+
+        # Textura com geracao (atualiza uma vez por checkpoint)
+        if info_tex is not None:
+            glDeleteTextures(1, [info_tex])
+        info_tex, info_tw, info_th = glutils.make_text_texture(
+            f"{algo}  gen {gen}", 26,
+            fg=(200, 200, 255, 255), sh=(0, 0, 0, 200))
 
         while time.perf_counter() < deadline and not window.should_close():
             if game.alive:
@@ -91,9 +123,27 @@ def run_evolution(cfg: Config, seconds_each: float = 5.0) -> None:
                 state, _, done = game.step(action)
                 if done:
                     state = game.reset()
+                    last_score = -1
+
+            if game.score != last_score:
+                if score_tex is not None:
+                    glDeleteTextures(1, [score_tex])
+                score_tex, score_tw, score_th = glutils.make_text_texture(
+                    f"Canos: {game.score}", 36,
+                    fg=(255, 245, 60, 255), sh=(0, 0, 0, 200))
+                last_score = game.score
+
             renderer.render(game)
-            # TODO: overlay "Geracao {payload['episode']}" para ver a evolucao.
+            if score_tex:
+                renderer.draw_sprite(score_tex, 10, 10, score_tw, score_th)
+            if info_tex:
+                renderer.draw_sprite(info_tex, 10, 52, info_tw, info_th)
             window.swap_and_poll()
+
         if window.should_close():
             break
+
+    for t in (info_tex, score_tex):
+        if t is not None:
+            glDeleteTextures(1, [t])
     window.close()

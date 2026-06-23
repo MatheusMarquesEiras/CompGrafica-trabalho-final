@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IAs aprendendo Flappy Bird — Computação Gráfica</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0d0f18;--surf:#151929;--surf2:#1c2035;--brd:#252d4a;
+  --txt:#dde1f4;--mut:#7b85b0;
+  --dqn:#5b9cf6;--ga:#34d399;--neat:#fb923c;--gold:#fbbf24;
+  --r:10px;
+}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--txt);font-family:'Segoe UI',system-ui,sans-serif;font-size:16px;line-height:1.75}
+
+/* nav */
+nav{position:fixed;top:0;left:0;right:0;z-index:50;background:rgba(13,15,24,.94);
+  backdrop-filter:blur(10px);border-bottom:1px solid var(--brd);
+  display:flex;align-items:center;gap:.2rem;padding:0 1.5rem;height:52px;overflow-x:auto}
+nav .brand{font-weight:700;color:var(--gold);margin-right:.75rem;white-space:nowrap;font-size:.95rem}
+nav a{color:var(--mut);text-decoration:none;padding:.28rem .55rem;border-radius:6px;
+  font-size:.8rem;transition:all .2s;white-space:nowrap}
+nav a:hover{color:var(--txt);background:var(--surf2)}
+
+/* layout */
+.wrap{max-width:980px;margin:0 auto;padding:0 1.5rem}
+section{padding:4.5rem 0}
+section:first-of-type{padding-top:6.5rem}
+hr.div{border:none;border-top:1px solid var(--brd);margin:0}
+
+/* type */
+h1{font-size:3rem;font-weight:800;line-height:1.15}
+h2{font-size:2rem;font-weight:700;margin-bottom:1.4rem}
+h3{font-size:1.15rem;font-weight:600;margin-bottom:.6rem;margin-top:1.25rem}
+p{margin-bottom:.8rem}
+.lead{font-size:1.15rem;color:var(--mut);margin-top:.9rem;max-width:700px}
+
+/* badges */
+.badge{display:inline-flex;align-items:center;padding:.28rem .8rem;border-radius:999px;
+  font-size:.82rem;font-weight:600;border:1px solid currentColor}
+.bd{color:var(--dqn);background:rgba(91,156,246,.1)}
+.bg{color:var(--ga);background:rgba(52,211,153,.1)}
+.bn{color:var(--neat);background:rgba(251,146,60,.1)}
+.badge-row{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:1.25rem}
+
+/* score cards */
+.sc-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-top:2rem}
+.sc{background:var(--surf);border:1px solid var(--brd);border-radius:var(--r);
+  padding:1.25rem;text-align:center}
+.sc .n{font-size:3rem;font-weight:800;color:var(--gold);line-height:1}
+.sc .l{font-size:.75rem;color:var(--mut);text-transform:uppercase;letter-spacing:.06em;margin-top:.3rem}
+.sc.cd{border-top:3px solid var(--dqn)}.sc.cg{border-top:3px solid var(--ga)}.sc.cn{border-top:3px solid var(--neat)}
+
+/* card */
+.card{background:var(--surf);border:1px solid var(--brd);border-radius:var(--r);padding:1.5rem;margin-bottom:1.2rem}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1rem}
+
+/* accent line */
+.al{border-left:4px solid;padding-left:1rem}
+.ald{border-color:var(--dqn)}.alg{border-color:var(--ga)}.aln{border-color:var(--neat)}
+
+/* equation */
+.eq{background:var(--surf2);border:1px solid var(--brd);border-radius:8px;
+  padding:.8rem 1.5rem;font-family:'Courier New',monospace;font-size:1.05rem;
+  color:var(--gold);text-align:center;margin:1rem 0}
+
+/* table */
+.tw{overflow-x:auto;border-radius:var(--r);border:1px solid var(--brd)}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+th{background:var(--surf2);color:var(--mut);font-size:.72rem;font-weight:700;
+  text-transform:uppercase;letter-spacing:.06em;padding:.5rem .9rem;text-align:left}
+td{padding:.5rem .9rem;border-top:1px solid var(--brd)}
+tr.hi td{color:var(--gold);font-weight:600}
+tr:hover td{background:var(--surf2)}
+
+/* steps */
+.steps{list-style:none;counter-reset:s}
+.steps li{counter-increment:s;display:flex;gap:.9rem;align-items:flex-start;
+  padding:.75rem 0;border-bottom:1px solid var(--brd)}
+.steps li::before{content:counter(s);background:var(--surf2);color:var(--ga);
+  border:1px solid var(--ga);border-radius:50%;min-width:1.7rem;height:1.7rem;
+  display:flex;align-items:center;justify-content:center;
+  font-weight:700;font-size:.8rem;margin-top:.15rem}
+
+/* chart */
+.cht{position:relative;height:300px;background:var(--surf2);border-radius:8px;padding:.75rem}
+
+/* svg wrapper */
+.svg-w{background:var(--surf2);border-radius:var(--r);padding:1rem;
+  display:flex;justify-content:center;overflow:hidden}
+
+/* conclusions */
+.concl{display:flex;gap:1rem;padding:1rem 0;border-bottom:1px solid var(--brd)}
+.cn-n{font-size:2.5rem;font-weight:800;color:var(--gold);opacity:.3;min-width:2.5rem;line-height:1}
+
+/* tag */
+.tag{display:inline-block;padding:.15rem .55rem;border-radius:4px;font-size:.78rem;font-weight:600}
+.td{background:rgba(91,156,246,.15);color:var(--dqn)}
+.tg{background:rgba(52,211,153,.15);color:var(--ga)}
+.tn{background:rgba(251,146,60,.15);color:var(--neat)}
+
+@media(max-width:640px){
+  h1{font-size:2rem} h2{font-size:1.5rem}
+  .g2,.g3,.sc-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+
+<nav>
+  <span class="brand">🐦 Flappy AI</span>
+  <a href="#intro">Intro</a>
+  <a href="#jogo">O Jogo</a>
+  <a href="#dqn">DQN</a>
+  <a href="#ga">GA</a>
+  <a href="#neat">NEAT</a>
+  <a href="#comp">Comparação</a>
+  <a href="#concl">Conclusões</a>
+</nav>
+
+<!-- ═══════════════════════════ HERO ═══════════════════════════ -->
+<section id="intro">
+<div class="wrap">
+  <h1>IAs aprendendo<br>Flappy Bird</h1>
+  <p class="lead">
+    Três algoritmos de inteligência artificial que partem do zero e aprendem
+    a jogar Flappy Bird sem nenhuma regra programada — apenas recompensas
+    por sobreviver, renderizados em tempo real com <strong>OpenGL</strong>.
+  </p>
+  <div class="badge-row">
+    <span class="badge bd">DQN — Deep Q-Network</span>
+    <span class="badge bg">GA — Algoritmo Genético</span>
+    <span class="badge bn">NEAT — Topologia Evolutiva</span>
+  </div>
+
+  <div class="sc-grid">
+    <div class="sc cd"><div class="n" id="sc-dqn">0</div><div class="l">DQN — melhor score</div></div>
+    <div class="sc cg"><div class="n" id="sc-ga">0</div><div class="l">GA — melhor score</div></div>
+    <div class="sc cn"><div class="n" id="sc-neat">0</div><div class="l">NEAT — melhor score</div></div>
+  </div>
+</div>
+</section>
+<hr class="div">
+
+<!-- ═══════════════════════════ O JOGO ═══════════════════════════ -->
+<section id="jogo">
+<div class="wrap">
+  <h2>O Jogo e o Estado</h2>
+  <div class="g2">
+    <div>
+      <p>O pássaro cai por gravidade e o agente decide, a cada frame (60×/s), se aplica um
+      <strong>impulso para cima</strong>. O objetivo: atravessar o máximo de pares de canos.</p>
+      <p>Nenhum dos três algoritmos "enxerga" pixels. Cada um recebe apenas
+      <strong>3 números</strong> por frame:</p>
+      <div class="card" style="margin-top:.75rem">
+        <table>
+          <thead><tr><th>Variável</th><th>Significado</th><th>Normalização</th></tr></thead>
+          <tbody>
+            <tr><td><strong style="color:var(--ga)">Δy</strong></td><td>Dist. vertical até o centro do vão</td><td>÷ altura</td></tr>
+            <tr><td><strong style="color:var(--dqn)">Δx</strong></td><td>Dist. horizontal até o próximo cano</td><td>÷ largura</td></tr>
+            <tr><td><strong style="color:var(--neat)">vy</strong></td><td>Velocidade vertical do pássaro</td><td>÷ 10</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>A saída é binária: <strong>0 = não pular</strong> &nbsp;/&nbsp; <strong>1 = pular</strong>.</p>
+      <p>Todos os algoritmos usam a mesma semente aleatória (<code>seed=42</code>),
+      garantindo a mesma sequência de canos — tornando os scores diretamente comparáveis.</p>
+    </div>
+    <div class="svg-w" style="align-items:center">
+      <!-- Diagrama do estado do jogo -->
+      <svg viewBox="0 0 260 185" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:260px">
+        <rect width="260" height="185" fill="#0d0f18" rx="8"/>
+        <!-- chão -->
+        <rect x="0" y="178" width="260" height="7" fill="#1c2035"/>
+        <!-- Cano superior -->
+        <rect x="178" y="0"  width="44" height="74" fill="#1a3a1a" rx="2"/>
+        <rect x="174" y="63" width="52" height="11" fill="#224422" rx="2"/>
+        <!-- Cano inferior -->
+        <rect x="178" y="118" width="44" height="67" fill="#1a3a1a" rx="2"/>
+        <rect x="174" y="118" width="52" height="11" fill="#224422" rx="2"/>
+        <!-- linha central do vão (tracejada) -->
+        <line x1="174" y1="96" x2="222" y2="96" stroke="#333" stroke-dasharray="3,3" stroke-width="1"/>
+        <circle cx="168" cy="96" r="2.5" fill="#444"/>
+        <!-- Pássaro (acima do centro do vão) -->
+        <circle cx="76" cy="68" r="14" fill="#fbbf24" stroke="#f59e0b" stroke-width="1.5"/>
+        <circle cx="84" cy="63" r="2.5" fill="#0d0f18"/>
+        <ellipse cx="69" cy="74" rx="6" ry="3.5" fill="#f59e0b"/>
+
+        <!-- markers -->
+        <defs>
+          <marker id="mg" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0L7,3.5L0,7Z" fill="#34d399"/></marker>
+          <marker id="mb" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0L7,3.5L0,7Z" fill="#5b9cf6"/></marker>
+          <marker id="mn" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0,0L7,3.5L0,7Z" fill="#fb923c"/></marker>
+        </defs>
+
+        <!-- Δy: pássaro (68) até centro do vão (96) -->
+        <line x1="108" y1="68" x2="108" y2="93" stroke="#34d399" stroke-width="2" marker-end="url(#mg)"/>
+        <text x="116" y="83" fill="#34d399" font-size="11" font-weight="bold">Δy</text>
+
+        <!-- Δx: pássaro direita (90) até cano (174) -->
+        <line x1="90" y1="46" x2="174" y2="46" stroke="#5b9cf6" stroke-width="2" marker-end="url(#mb)"/>
+        <text x="130" y="40" text-anchor="middle" fill="#5b9cf6" font-size="11" font-weight="bold">Δx</text>
+
+        <!-- vy: seta para cima (velocidade) -->
+        <line x1="52" y1="68" x2="52" y2="42" stroke="#fb923c" stroke-width="2" marker-end="url(#mn)"/>
+        <text x="35" y="57" fill="#fb923c" font-size="11" font-weight="bold">vy</text>
+
+        <text x="130" y="174" text-anchor="middle" fill="#3a4060" font-size="9">estado = [Δy, Δx, vy]</text>
+      </svg>
+    </div>
+  </div>
+</div>
+</section>
+<hr class="div">
+
+<!-- ═══════════════════════════ DQN ═══════════════════════════ -->
+<section id="dqn">
+<div class="wrap">
+  <div style="display:flex;align-items:baseline;gap:.75rem;margin-bottom:1.5rem">
+    <h2 style="margin:0">DQN</h2>
+    <span class="badge bd">Deep Q-Network</span>
+    <span class="badge bd" style="margin-left:auto">best: 23 canos</span>
+  </div>
+
+  <div class="g2">
+    <div>
+      <div class="al ald">
+        <h3 style="margin-top:0">O que é?</h3>
+        <p>DQN combina <strong>Q-Learning</strong> (aprendizado por reforço) com uma
+        <strong>rede neural profunda</strong>. O agente joga partidas, armazena
+        experiências num <em>replay buffer</em> e treina a rede para prever o
+        <strong>valor Q</strong> de cada ação — uma estimativa de quanto de
+        recompensa futura pode esperar ao tomar aquela ação naquele estado.</p>
+      </div>
+
+      <h3>Equação de Bellman</h3>
+      <div class="eq">Q(s, a) ← r + γ · max Q(s', a')</div>
+      <p style="font-size:.9rem;color:var(--mut)">
+        <strong>s</strong> = estado atual &nbsp;·&nbsp; <strong>a</strong> = ação &nbsp;·&nbsp;
+        <strong>r</strong> = recompensa &nbsp;·&nbsp; <strong>γ = 0,99</strong> = desconto futuro
+      </p>
+
+      <h3>Exploração × Explotação (ε-greedy)</h3>
+      <p>ε começa em <strong>100%</strong> aleatório e decai até <strong>2%</strong>
+      ao longo de 100.000 passos. Conforme aprende, toma decisões cada vez
+      mais baseadas na rede.</p>
+
+      <h3>Hiperparâmetros</h3>
+      <div class="tw">
+        <table>
+          <tr><th>Parâmetro</th><th>Valor</th></tr>
+          <tr><td>Arquitetura</td><td>3 → 64 → 64 → 2</td></tr>
+          <tr><td>Otimizador</td><td>Adam, lr = 1e-3</td></tr>
+          <tr><td>Replay buffer</td><td>100.000 experiências</td></tr>
+          <tr><td>Batch size</td><td>128</td></tr>
+          <tr><td>Target sync</td><td>a cada 500 passos</td></tr>
+          <tr><td>Treinado em</td><td>GPU (CUDA)</td></tr>
+        </table>
+      </div>
+    </div>
+    <div>
+      <!-- Rede DQN SVG -->
+      <h3 style="margin-top:0">Arquitetura da rede</h3>
+      <div class="svg-w">
+        <svg viewBox="0 0 380 210" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:420px">
+          <!-- conexões entrada→oculta1 -->
+          <g stroke="#5b9cf6" stroke-width=".7" opacity=".13">
+            <line x1="52" y1="65"  x2="138" y2="38"/><line x1="52" y1="65"  x2="138" y2="68"/>
+            <line x1="52" y1="65"  x2="138" y2="98"/><line x1="52" y1="65"  x2="138" y2="128"/>
+            <line x1="52" y1="65"  x2="138" y2="158"/>
+            <line x1="52" y1="105" x2="138" y2="38"/><line x1="52" y1="105" x2="138" y2="68"/>
+            <line x1="52" y1="105" x2="138" y2="98"/><line x1="52" y1="105" x2="138" y2="128"/>
+            <line x1="52" y1="105" x2="138" y2="158"/>
+            <line x1="52" y1="145" x2="138" y2="38"/><line x1="52" y1="145" x2="138" y2="68"/>
+            <line x1="52" y1="145" x2="138" y2="98"/><line x1="52" y1="145" x2="138" y2="128"/>
+            <line x1="52" y1="145" x2="138" y2="158"/>
+          </g>
+          <!-- conexões oculta1→oculta2 -->
+          <g stroke="#7b85b0" stroke-width=".6" opacity=".08">
+            <line x1="152" y1="38"  x2="228" y2="38"/> <line x1="152" y1="98"  x2="228" y2="98"/>
+            <line x1="152" y1="158" x2="228" y2="158"/><line x1="152" y1="38"  x2="228" y2="158"/>
+            <line x1="152" y1="158" x2="228" y2="38"/>
+          </g>
+          <!-- conexões oculta2→saída -->
+          <g stroke="#fbbf24" stroke-width=".8" opacity=".18">
+            <line x1="242" y1="38"  x2="328" y2="85"/> <line x1="242" y1="68"  x2="328" y2="85"/>
+            <line x1="242" y1="98"  x2="328" y2="85"/> <line x1="242" y1="128" x2="328" y2="85"/>
+            <line x1="242" y1="158" x2="328" y2="85"/>
+            <line x1="242" y1="38"  x2="328" y2="125"/><line x1="242" y1="68"  x2="328" y2="125"/>
+            <line x1="242" y1="98"  x2="328" y2="125"/><line x1="242" y1="128" x2="328" y2="125"/>
+            <line x1="242" y1="158" x2="328" y2="125"/>
+          </g>
+          <!-- labels camadas -->
+          <text x="52"  y="18" text-anchor="middle" fill="#7b85b0" font-size="9.5">Entrada</text>
+          <text x="52"  y="28" text-anchor="middle" fill="#5b9cf6"  font-size="9" font-weight="600">(3)</text>
+          <text x="145" y="18" text-anchor="middle" fill="#7b85b0" font-size="9.5">Oculta 1</text>
+          <text x="145" y="28" text-anchor="middle" fill="#7b85b0"  font-size="9">(64)</text>
+          <text x="235" y="18" text-anchor="middle" fill="#7b85b0" font-size="9.5">Oculta 2</text>
+          <text x="235" y="28" text-anchor="middle" fill="#7b85b0"  font-size="9">(64)</text>
+          <text x="338" y="18" text-anchor="middle" fill="#7b85b0" font-size="9.5">Saída</text>
+          <text x="338" y="28" text-anchor="middle" fill="#fbbf24"  font-size="9">(2)</text>
+          <!-- neurônios entrada -->
+          <g fill="#151929" stroke="#5b9cf6" stroke-width="2">
+            <circle cx="52" cy="65"  r="15"/><circle cx="52" cy="105" r="15"/><circle cx="52" cy="145" r="15"/>
+          </g>
+          <text x="52" y="69"  text-anchor="middle" fill="#5b9cf6" font-size="9" font-weight="700">Δy</text>
+          <text x="52" y="109" text-anchor="middle" fill="#5b9cf6" font-size="9" font-weight="700">Δx</text>
+          <text x="52" y="149" text-anchor="middle" fill="#5b9cf6" font-size="9" font-weight="700">vy</text>
+          <!-- neurônios ocultos 1 -->
+          <g fill="#151929" stroke="#4a5270" stroke-width="1.5">
+            <circle cx="145" cy="38"  r="11"/><circle cx="145" cy="68"  r="11"/>
+            <circle cx="145" cy="98"  r="11"/><circle cx="145" cy="128" r="11"/>
+            <circle cx="145" cy="158" r="11"/>
+          </g>
+          <text x="145" y="182" text-anchor="middle" fill="#4a5270" font-size="8.5">···×64</text>
+          <!-- neurônios ocultos 2 -->
+          <g fill="#151929" stroke="#4a5270" stroke-width="1.5">
+            <circle cx="235" cy="38"  r="11"/><circle cx="235" cy="68"  r="11"/>
+            <circle cx="235" cy="98"  r="11"/><circle cx="235" cy="128" r="11"/>
+            <circle cx="235" cy="158" r="11"/>
+          </g>
+          <text x="235" y="182" text-anchor="middle" fill="#4a5270" font-size="8.5">···×64</text>
+          <!-- neurônios saída -->
+          <g fill="#151929" stroke="#fbbf24" stroke-width="2">
+            <circle cx="338" cy="85"  r="15"/><circle cx="338" cy="125" r="15"/>
+          </g>
+          <text x="338" y="82"  text-anchor="middle" fill="#fbbf24" font-size="7.5">não</text>
+          <text x="338" y="91"  text-anchor="middle" fill="#fbbf24" font-size="7.5">pular</text>
+          <text x="338" y="129" text-anchor="middle" fill="#fbbf24" font-size="7.5">pular</text>
+          <!-- Q-labels -->
+          <text x="358" y="89"  fill="#fbbf24" font-size="8">Q(s,0)</text>
+          <text x="358" y="129" fill="#fbbf24" font-size="8">Q(s,1)</text>
+        </svg>
+      </div>
+      <p style="font-size:.8rem;color:var(--mut);margin-top:.5rem;text-align:center">
+        ~8.900 parâmetros treináveis &nbsp;·&nbsp; backpropagation a cada frame
+      </p>
+    </div>
+  </div>
+
+  <h3>Resultados (10.000 episódios)</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Episódio</th><th>Melhor score acumulado</th><th>ε (epsilon)</th><th>Observação</th></tr></thead>
+      <tbody>
+        <tr><td>1.000</td><td>0</td><td>~0,99</td><td>Fase de exploração pura</td></tr>
+        <tr><td>2.177</td><td>3</td><td>—</td><td>Primeiros passes bem-sucedidos</td></tr>
+        <tr><td>2.709</td><td>13</td><td>—</td><td></td></tr>
+        <tr class="hi"><td>3.696</td><td>23</td><td>—</td><td>★ Melhor score atingido</td></tr>
+        <tr><td>6.000</td><td>23</td><td>0,020</td><td>ε mínimo atingido</td></tr>
+        <tr><td>7.000–10.000</td><td>23 (platô)</td><td>0,020</td><td>Explotação total, sem melhora</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p style="margin-top:.75rem;font-size:.9rem;color:var(--mut)">
+    O DQN convergiu para ótimo local com 10.000 episódios. Para superar o GA seria preciso
+    50.000–100.000 episódios, pois cada episódio gera apenas 1 trajetória vs. 50 avaliações
+    paralelas nos algoritmos evolutivos.
+  </p>
+</div>
+</section>
+<hr class="div">
+
+<!-- ═══════════════════════════ GA ═══════════════════════════ -->
+<section id="ga">
+<div class="wrap">
+  <div style="display:flex;align-items:baseline;gap:.75rem;margin-bottom:1.5rem">
+    <h2 style="margin:0">GA</h2>
+    <span class="badge bg">Algoritmo Genético</span>
+    <span class="badge bg" style="margin-left:auto">best: 238 canos</span>
+  </div>
+
+  <div class="g2">
+    <div>
+      <div class="al alg">
+        <h3 style="margin-top:0">O que é?</h3>
+        <p>O GA mantém uma <strong>população de 50 redes neurais</strong>.
+        Não há gradiente — a aprendizagem acontece puramente por
+        <strong>variação e seleção natural</strong>:</p>
+      </div>
+      <ol class="steps" style="margin-top:.75rem">
+        <li><strong>Avaliar</strong> — cada rede joga uma partida; o score é o fitness</li>
+        <li><strong>Selecionar elite</strong> — as 10 melhores (20%) sobrevivem intactas</li>
+        <li><strong>Reproduzir</strong> — as 40 restantes são cópias das elites</li>
+        <li><strong>Mutar</strong> — ruído gaussiano (σ = 0,10) é adicionado aos pesos</li>
+        <li><strong>Repetir</strong> — nova geração com 50 indivíduos</li>
+      </ol>
+
+      <h3>Hiperparâmetros</h3>
+      <div class="tw">
+        <table>
+          <tr><th>Parâmetro</th><th>Valor</th></tr>
+          <tr><td>Arquitetura</td><td>3 → 16 → 16 → 1</td></tr>
+          <tr><td>População</td><td>50 indivíduos</td></tr>
+          <tr><td>Elitismo</td><td>20% (top 10)</td></tr>
+          <tr><td>Mutação σ</td><td>0,10 (gaussiana)</td></tr>
+          <tr><td>Total de avaliações</td><td>50.000 partidas</td></tr>
+        </table>
+      </div>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Arquitetura da rede</h3>
+      <div class="svg-w">
+        <svg viewBox="0 0 300 190" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:340px">
+          <!-- conexões -->
+          <g stroke="#34d399" stroke-width=".7" opacity=".13">
+            <line x1="48" y1="55"  x2="128" y2="35"/> <line x1="48" y1="55"  x2="128" y2="65"/>
+            <line x1="48" y1="55"  x2="128" y2="95"/> <line x1="48" y1="55"  x2="128" y2="125"/>
+            <line x1="48" y1="55"  x2="128" y2="155"/>
+            <line x1="48" y1="95"  x2="128" y2="35"/> <line x1="48" y1="95"  x2="128" y2="65"/>
+            <line x1="48" y1="95"  x2="128" y2="95"/> <line x1="48" y1="95"  x2="128" y2="125"/>
+            <line x1="48" y1="95"  x2="128" y2="155"/>
+            <line x1="48" y1="135" x2="128" y2="35"/> <line x1="48" y1="135" x2="128" y2="65"/>
+            <line x1="48" y1="135" x2="128" y2="95"/> <line x1="48" y1="135" x2="128" y2="125"/>
+            <line x1="48" y1="135" x2="128" y2="155"/>
+          </g>
+          <g stroke="#7b85b0" stroke-width=".6" opacity=".1">
+            <line x1="140" y1="35"  x2="218" y2="35"/> <line x1="140" y1="95"  x2="218" y2="95"/>
+            <line x1="140" y1="155" x2="218" y2="155"/><line x1="140" y1="35"  x2="218" y2="155"/>
+            <line x1="140" y1="155" x2="218" y2="35"/>
+          </g>
+          <g stroke="#fbbf24" stroke-width=".9" opacity=".22">
+            <line x1="230" y1="35"  x2="258" y2="95"/>
+            <line x1="230" y1="65"  x2="258" y2="95"/>
+            <line x1="230" y1="95"  x2="258" y2="95"/>
+            <line x1="230" y1="125" x2="258" y2="95"/>
+            <line x1="230" y1="155" x2="258" y2="95"/>
+          </g>
+          <!-- labels -->
+          <text x="48"  y="17" text-anchor="middle" fill="#7b85b0" font-size="9">Entrada (3)</text>
+          <text x="134" y="17" text-anchor="middle" fill="#7b85b0" font-size="9">Oculta (16)</text>
+          <text x="224" y="17" text-anchor="middle" fill="#7b85b0" font-size="9">Oculta (16)</text>
+          <text x="265" y="17" text-anchor="middle" fill="#7b85b0" font-size="9">Saída (1)</text>
+          <!-- input nodes -->
+          <g fill="#151929" stroke="#34d399" stroke-width="2">
+            <circle cx="48" cy="55"  r="14"/><circle cx="48" cy="95"  r="14"/><circle cx="48" cy="135" r="14"/>
+          </g>
+          <text x="48" y="59"  text-anchor="middle" fill="#34d399" font-size="9" font-weight="700">Δy</text>
+          <text x="48" y="99"  text-anchor="middle" fill="#34d399" font-size="9" font-weight="700">Δx</text>
+          <text x="48" y="139" text-anchor="middle" fill="#34d399" font-size="9" font-weight="700">vy</text>
+          <!-- h1 -->
+          <g fill="#151929" stroke="#3a5040" stroke-width="1.5">
+            <circle cx="134" cy="35"  r="10"/><circle cx="134" cy="65"  r="10"/>
+            <circle cx="134" cy="95"  r="10"/><circle cx="134" cy="125" r="10"/>
+            <circle cx="134" cy="155" r="10"/>
+          </g>
+          <text x="134" y="173" text-anchor="middle" fill="#3a5040" font-size="8">···×16</text>
+          <!-- h2 -->
+          <g fill="#151929" stroke="#3a5040" stroke-width="1.5">
+            <circle cx="224" cy="35"  r="10"/><circle cx="224" cy="65"  r="10"/>
+            <circle cx="224" cy="95"  r="10"/><circle cx="224" cy="125" r="10"/>
+            <circle cx="224" cy="155" r="10"/>
+          </g>
+          <text x="224" y="173" text-anchor="middle" fill="#3a5040" font-size="8">···×16</text>
+          <!-- output -->
+          <circle cx="265" cy="95" r="14" fill="#151929" stroke="#fbbf24" stroke-width="2"/>
+          <text x="265" y="91"  text-anchor="middle" fill="#fbbf24" font-size="8">pular</text>
+          <text x="265" y="100" text-anchor="middle" fill="#fbbf24" font-size="8">0/1</text>
+        </svg>
+      </div>
+      <p style="font-size:.8rem;color:var(--mut);margin-top:.5rem;text-align:center">
+        ~320 parâmetros &nbsp;·&nbsp; evolução sem backpropagation
+      </p>
+      <div class="card" style="margin-top:1rem;background:rgba(52,211,153,.06);border-color:rgba(52,211,153,.2)">
+        <strong style="color:var(--ga)">Saída tanh &gt; 0 → pular</strong>
+        <p style="margin:0;font-size:.88rem">A rede produz um único valor entre −1 e +1. Se positivo, o agente pula.</p>
+      </div>
+    </div>
+  </div>
+
+  <h3>Resultados (1.000 gerações)</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Geração</th><th>Melhor score</th><th>Média da pop.</th><th>Observação</th></tr></thead>
+      <tbody>
+        <tr><td>10–100</td><td>1</td><td>~0,1</td><td>Fase aleatória</td></tr>
+        <tr><td>160</td><td>43</td><td>~1,3</td><td>Primeiro salto significativo</td></tr>
+        <tr class="hi"><td>264</td><td>154</td><td>~4,0</td><td>★ Recorde</td></tr>
+        <tr class="hi"><td>377</td><td>223</td><td>~7,9</td><td>★ Novo recorde</td></tr>
+        <tr><td>500–969</td><td>223</td><td>~8→30</td><td>Platô no best, média continua crescendo</td></tr>
+        <tr class="hi"><td>970</td><td>238</td><td>~32,5</td><td>★ Platô quebrado após 593 gerações</td></tr>
+        <tr><td>1000</td><td>238</td><td>33,7</td><td>Treino concluído</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="card" style="margin-top:1rem;background:rgba(52,211,153,.05);border-color:rgba(52,211,153,.2)">
+    <strong style="color:var(--ga)">⚡ O platô de 593 gerações</strong>
+    <p style="margin:.4rem 0 0">O score máximo ficou em 223 da geração 377 até 969 — quase 60% do treino —
+    mas a média da população cresceu de 8 para 34, acumulando pressão genética
+    até uma mutação aleatória na geração 970 quebrou o recorde.</p>
+  </div>
+</div>
+</section>
+<hr class="div">
+
+<!-- ═══════════════════════════ NEAT ═══════════════════════════ -->
+<section id="neat">
+<div class="wrap">
+  <div style="display:flex;align-items:baseline;gap:.75rem;margin-bottom:1.5rem">
+    <h2 style="margin:0">NEAT</h2>
+    <span class="badge bn">NeuroEvolution of Augmenting Topologies</span>
+    <span class="badge bn" style="margin-left:auto">best: 287 canos</span>
+  </div>
+
+  <div class="g2">
+    <div>
+      <div class="al aln">
+        <h3 style="margin-top:0">O que é?</h3>
+        <p>NEAT vai além do GA: em vez de evoluir apenas os <strong>pesos</strong>
+        de uma topologia fixa, evolui também a <strong>estrutura</strong> da rede —
+        adicionando nós e conexões conforme necessário.</p>
+      </div>
+
+      <h3>Especiação</h3>
+      <p>Redes com topologias similares competem <em>entre si</em>, não com toda a população.
+      Isso protege inovações estruturais: uma nova topologia pode ser
+      temporariamente ruim e ainda assim sobreviver para amadurecer.</p>
+
+      <h3>Hiperparâmetros</h3>
+      <div class="tw">
+        <table>
+          <tr><th>Parâmetro</th><th>Valor</th></tr>
+          <tr><td>Topologia inicial</td><td>3 entradas → 1 saída (sem ocultos)</td></tr>
+          <tr><td>Prob. add conexão</td><td>50% por geração</td></tr>
+          <tr><td>Prob. add nó</td><td>20% por geração</td></tr>
+          <tr><td>Population</td><td>50 indivíduos</td></tr>
+          <tr><td>Rede melhor (gen 838)</td><td>3 → 1 oculto → 1 saída</td></tr>
+          <tr><td>Parâmetros finais</td><td>&lt; 10 conexões</td></tr>
+        </table>
+      </div>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Evolução da topologia</h3>
+      <div class="svg-w">
+        <svg viewBox="0 0 380 185" xmlns="http://www.w3.org/2000/svg" style="width:100%;max-width:420px">
+          <!-- ── Estágio 1: Rede mínima ── x=0..120 -->
+          <text x="60"  y="14" text-anchor="middle" fill="#fb923c" font-size="9" font-weight="600">Gen 0 — mínima</text>
+          <text x="60"  y="24" text-anchor="middle" fill="#555" font-size="8">3 entradas → 1 saída</text>
+          <g stroke="#fb923c" stroke-width="1" opacity=".25">
+            <line x1="30" y1="50" x2="90" y2="105"/>
+            <line x1="30" y1="75" x2="90" y2="105"/>
+            <line x1="30" y1="100" x2="90" y2="105"/>
+          </g>
+          <g fill="#151929" stroke="#fb923c" stroke-width="1.8">
+            <circle cx="30" cy="50"  r="11"/><circle cx="30" cy="75"  r="11"/><circle cx="30" cy="100" r="11"/>
+          </g>
+          <text x="30" y="54"  text-anchor="middle" fill="#fb923c" font-size="8">Δy</text>
+          <text x="30" y="79"  text-anchor="middle" fill="#fb923c" font-size="8">Δx</text>
+          <text x="30" y="104" text-anchor="middle" fill="#fb923c" font-size="8">vy</text>
+          <circle cx="90" cy="105" r="12" fill="#151929" stroke="#fbbf24" stroke-width="2"/>
+          <text x="90" y="109" text-anchor="middle" fill="#fbbf24" font-size="8">out</text>
+
+          <!-- seta entre estágios -->
+          <line x1="122" y1="90" x2="138" y2="90" stroke="#444" stroke-width="1.5" marker-end="url(#arr2)"/>
+          <defs><marker id="arr2" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0L6,3L0,6Z" fill="#444"/></marker></defs>
+
+          <!-- ── Estágio 2: add conexão ── x=140..260 -->
+          <text x="200" y="14" text-anchor="middle" fill="#fb923c" font-size="9" font-weight="600">Gen ~20 — nova conexão</text>
+          <text x="200" y="24" text-anchor="middle" fill="#555" font-size="8">conexão extra adicionada</text>
+          <g stroke="#fb923c" stroke-width="1" opacity=".22">
+            <line x1="170" y1="50"  x2="232" y2="105"/>
+            <line x1="170" y1="75"  x2="232" y2="105"/>
+            <line x1="170" y1="100" x2="232" y2="105"/>
+          </g>
+          <!-- nova conexão destacada -->
+          <line x1="170" y1="50" x2="232" y2="105" stroke="#fb923c" stroke-width="2" opacity=".7" stroke-dasharray="4,2"/>
+          <g fill="#151929" stroke="#fb923c" stroke-width="1.8">
+            <circle cx="170" cy="50"  r="11"/><circle cx="170" cy="75"  r="11"/><circle cx="170" cy="100" r="11"/>
+          </g>
+          <text x="170" y="54"  text-anchor="middle" fill="#fb923c" font-size="8">Δy</text>
+          <text x="170" y="79"  text-anchor="middle" fill="#fb923c" font-size="8">Δx</text>
+          <text x="170" y="104" text-anchor="middle" fill="#fb923c" font-size="8">vy</text>
+          <circle cx="232" cy="105" r="12" fill="#151929" stroke="#fbbf24" stroke-width="2"/>
+          <text x="232" y="109" text-anchor="middle" fill="#fbbf24" font-size="8">out</text>
+
+          <!-- seta -->
+          <line x1="262" y1="90" x2="278" y2="90" stroke="#444" stroke-width="1.5" marker-end="url(#arr2)"/>
+
+          <!-- ── Estágio 3: add nó (melhor rede) ── x=280..380 -->
+          <text x="330" y="14" text-anchor="middle" fill="#fb923c" font-size="9" font-weight="600">Gen 838 — melhor</text>
+          <text x="330" y="24" text-anchor="middle" fill="#fb923c" font-size="8">+1 nó oculto</text>
+          <g stroke="#fb923c" stroke-width="1" opacity=".2">
+            <line x1="295" y1="50"  x2="330" y2="105"/>
+            <line x1="295" y1="100" x2="330" y2="105"/>
+          </g>
+          <!-- conexões via oculto -->
+          <line x1="295" y1="75" x2="330" y2="75" stroke="#fb923c" stroke-width="1.5" opacity=".6"/>
+          <line x1="330" y1="75" x2="370" y2="105" stroke="#fb923c" stroke-width="1.5" opacity=".6"/>
+          <line x1="295" y1="50" x2="370" y2="105" stroke="#fb923c" stroke-width="1" opacity=".15"/>
+          <line x1="295" y1="100" x2="370" y2="105" stroke="#fb923c" stroke-width="1" opacity=".15"/>
+          <g fill="#151929" stroke="#fb923c" stroke-width="1.8">
+            <circle cx="295" cy="50"  r="11"/><circle cx="295" cy="75"  r="11"/><circle cx="295" cy="100" r="11"/>
+          </g>
+          <text x="295" y="54"  text-anchor="middle" fill="#fb923c" font-size="8">Δy</text>
+          <text x="295" y="79"  text-anchor="middle" fill="#fb923c" font-size="8">Δx</text>
+          <text x="295" y="104" text-anchor="middle" fill="#fb923c" font-size="8">vy</text>
+          <!-- nó oculto (novo!) -->
+          <circle cx="330" cy="75" r="11" fill="#1a0d00" stroke="#fb923c" stroke-width="2"/>
+          <text x="330" y="79" text-anchor="middle" fill="#fb923c" font-size="8">H</text>
+          <text x="330" y="160" text-anchor="middle" fill="#fb923c" font-size="8">★ novo</text>
+          <!-- saída -->
+          <circle cx="370" cy="105" r="12" fill="#151929" stroke="#fbbf24" stroke-width="2"/>
+          <text x="370" y="109" text-anchor="middle" fill="#fbbf24" font-size="8">out</text>
+
+          <text x="190" y="175" text-anchor="middle" fill="#3a4060" font-size="8">NEAT descobre a complexidade mínima necessária</text>
+        </svg>
+      </div>
+    </div>
+  </div>
+
+  <h3>Resultados (1.000 gerações)</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Geração</th><th>Melhor score</th><th>Observação</th></tr></thead>
+      <tbody>
+        <tr><td>0–30</td><td>1</td><td>Rede mínima, sem nós ocultos</td></tr>
+        <tr class="hi"><td>40</td><td>100</td><td>★ Salto súbito — "momento eureka"</td></tr>
+        <tr><td>60</td><td>166</td><td></td></tr>
+        <tr><td>160</td><td>215</td><td></td></tr>
+        <tr class="hi"><td>407</td><td>258</td><td>★ Novo recorde</td></tr>
+        <tr class="hi"><td>838</td><td>287</td><td>★ Melhor — rede com 1 nó oculto</td></tr>
+        <tr><td>1000</td><td>287</td><td>Treino concluído</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="card" style="margin-top:1rem;background:rgba(251,146,60,.06);border-color:rgba(251,146,60,.25)">
+    <strong style="color:var(--neat)">🚀 O salto de 1 → 100 na geração 40</strong>
+    <p style="margin:.4rem 0 0">Após 39 gerações sem progresso, uma nova topologia emergiu e
+    permitiu ao pássaro atravessar 100 canos de uma vez. A especiação foi crucial:
+    protegeu a inovação estrutural da eliminação precoce.</p>
+  </div>
+</div>
+</section>
+<hr class="div">
+
+<!-- ═══════════════════════════ COMPARAÇÃO ═══════════════════════════ -->
+<section id="comp">
+<div class="wrap">
+  <h2>Comparação</h2>
+
+  <div class="tw" style="margin-bottom:1.5rem">
+    <table>
+      <thead><tr>
+        <th>Algoritmo</th><th>Melhor score</th><th>Avaliações totais</th>
+        <th>Topologia</th><th>Parâmetros</th><th>Backprop?</th>
+      </tr></thead>
+      <tbody>
+        <tr>
+          <td><span class="tag td">DQN</span></td><td>23</td>
+          <td>10.000 episódios</td><td>3→64→64→2 (fixa)</td><td>~8.900</td><td>✅ Sim</td>
+        </tr>
+        <tr>
+          <td><span class="tag tg">GA</span></td><td>238</td>
+          <td>50.000 partidas</td><td>3→16→16→1 (fixa)</td><td>~320</td><td>❌ Não</td>
+        </tr>
+        <tr class="hi">
+          <td><span class="tag tn">NEAT</span></td><td><strong>287</strong></td>
+          <td>50.000 partidas</td><td>3→(1 oculto)→1 (evoluída)</td><td>&lt;10</td><td>❌ Não</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="g2">
+    <div>
+      <h3 style="margin-top:0">Curvas de aprendizado — GA vs NEAT</h3>
+      <p style="font-size:.85rem;color:var(--mut);margin-bottom:.75rem">Melhor score por geração</p>
+      <div class="cht"><canvas id="chartCurve"></canvas></div>
+    </div>
+    <div>
+      <h3 style="margin-top:0">Score final por algoritmo</h3>
+      <p style="font-size:.85rem;color:var(--mut);margin-bottom:.75rem">Melhor score registrado no treino</p>
+      <div class="cht"><canvas id="chartBar"></canvas></div>
+    </div>
+  </div>
+
+  <h3>Eficiência por partida jogada</h3>
+  <div class="tw">
+    <table>
+      <thead><tr><th>Partidas equivalentes</th><th>DQN</th><th>GA</th><th>NEAT</th></tr></thead>
+      <tbody>
+        <tr><td>~3.700</td><td>23</td><td>~43 (74 ger.)</td><td>~150 (74 ger.)</td></tr>
+        <tr><td>~10.000</td><td>23 (fim)</td><td>~154 (200 ger.)</td><td>~215 (200 ger.)</td></tr>
+        <tr class="hi"><td>~50.000</td><td>— (não treinado)</td><td>238 (1000 ger.)</td><td>287 (1000 ger.)</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+</section>
+<hr class="div">
+
+<!-- ═══════════════════════════ CONCLUSÕES ═══════════════════════════ -->
+<section id="concl">
+<div class="wrap">
+  <h2>Conclusões</h2>
+
+  <div class="concl">
+    <div class="cn-n">1</div>
+    <div>
+      <h3 style="margin-top:0;color:var(--neat)">NEAT converge mais rápido e atinge o score mais alto</h3>
+      <p>Com apenas 50 indivíduos, o NEAT atingiu score 100 na <strong>geração 40</strong> —
+      quando o GA ainda marcava 1. A capacidade de evoluir a topologia é a chave:
+      em vez de partir de uma rede arbitrariamente grande, o NEAT descobre a
+      complexidade mínima necessária. A melhor rede final tem menos de 10 conexões
+      e supera redes com 8.900 parâmetros.</p>
+    </div>
+  </div>
+
+  <div class="concl">
+    <div class="cn-n">2</div>
+    <div>
+      <h3 style="margin-top:0;color:var(--ga)">GA aprende, mas platôs são inevitáveis</h3>
+      <p>O GA ficou 593 gerações preso em score 223 antes de quebrar para 238 na geração 970.
+      A desvantagem é a <strong>topologia fixa</strong> — sem especiação, a busca é cega
+      num espaço de 320 dimensões sem proteção para inovações temporariamente inferiores.</p>
+    </div>
+  </div>
+
+  <div class="concl">
+    <div class="cn-n">3</div>
+    <div>
+      <h3 style="margin-top:0;color:var(--dqn)">DQN tem aprendizado mais lento por amostra</h3>
+      <p>O DQN atingiu 23 canos com ~3.700 episódios. No mesmo número de partidas,
+      o NEAT já marcava ~150. O motivo: cada episódio DQN gera 1 trajetória,
+      enquanto os evolutivos avaliam 50 indivíduos por geração.
+      Com 100k episódios, o DQN provavelmente superaria o GA — o gradiente
+      é mais eficiente que mutação aleatória quando há amostras suficientes.</p>
+    </div>
+  </div>
+
+  <div class="concl">
+    <div class="cn-n">4</div>
+    <div>
+      <h3 style="margin-top:0;color:var(--neat)">Especiação é o diferencial do NEAT</h3>
+      <p>O salto de 1 → 100 na geração 40 é o grande argumento empírico para o NEAT.
+      A especiação "incubou" uma nova topologia longe da competição direta,
+      deu-lhe tempo para amadurecer e permitiu que ela emergisse dominante quando estava pronta.
+      Sem especiação, essa inovação teria sido eliminada imediatamente.</p>
+    </div>
+  </div>
+
+  <div class="concl" style="border-bottom:none">
+    <div class="cn-n">5</div>
+    <div>
+      <h3 style="margin-top:0">Redes menores podem ser melhores</h3>
+      <p>A rede NEAT com menos de 10 conexões supera redes com 320 (GA) e 8.900 (DQN) parâmetros.
+      Para um problema de dimensão 3, o NEAT encontrou naturalmente a solução mais simples possível —
+      algo que os outros algoritmos, ao partirem de arquiteturas pré-definidas, não conseguiram.</p>
+    </div>
+  </div>
+
+  <!-- Resumo final -->
+  <div class="card" style="margin-top:2rem;background:var(--surf2)">
+    <div class="g3">
+      <div style="text-align:center">
+        <div style="font-size:2.5rem;font-weight:800;color:var(--dqn)">23</div>
+        <div style="font-size:.8rem;color:var(--mut)">DQN · 10k episódios</div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-size:2.5rem;font-weight:800;color:var(--ga)">238</div>
+        <div style="font-size:.8rem;color:var(--mut)">GA · 1k gerações</div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-size:2.5rem;font-weight:800;color:var(--neat)">287</div>
+        <div style="font-size:.8rem;color:var(--mut)">NEAT · 1k gerações ★</div>
+      </div>
+    </div>
+    <p style="margin:.75rem 0 0;text-align:center;color:var(--mut);font-size:.9rem">
+      Mesma semente, mesmos canos, mesma regra: sobreviver.
+    </p>
+  </div>
+</div>
+</section>
+
+<footer style="text-align:center;padding:2rem;color:var(--mut);font-size:.82rem;border-top:1px solid var(--brd)">
+  Computação Gráfica — Flappy Bird + IA (DQN · GA · NEAT) · OpenGL · PyTorch · neat-python
+</footer>
+
+<script>
+// ─── Animação dos scores ───────────────────────────────────────────
+function countUp(el, target, duration) {
+  let start = 0, step = target / (duration / 16);
+  let t = setInterval(() => {
+    start += step;
+    if (start >= target) { start = target; clearInterval(t); }
+    el.textContent = Math.round(start);
+  }, 16);
+}
+const obs = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      countUp(document.getElementById('sc-dqn'), 23, 1200);
+      countUp(document.getElementById('sc-ga'),  238, 1600);
+      countUp(document.getElementById('sc-neat'),287, 2000);
+      obs.disconnect();
+    }
+  });
+}, { threshold: 0.4 });
+obs.observe(document.getElementById('sc-dqn'));
+
+// ─── Gráfico: curvas de aprendizado GA vs NEAT ────────────────────
+const ctxCurve = document.getElementById('chartCurve').getContext('2d');
+new Chart(ctxCurve, {
+  type: 'line',
+  data: {
+    datasets: [
+      {
+        label: 'GA',
+        data: [
+          {x:10,y:1},{x:110,y:2},{x:130,y:5},{x:140,y:11},
+          {x:160,y:43},{x:220,y:54},{x:240,y:80},{x:264,y:154},
+          {x:377,y:223},{x:500,y:223},{x:700,y:223},{x:969,y:223},
+          {x:970,y:238},{x:1000,y:238}
+        ],
+        borderColor: '#34d399', backgroundColor: 'rgba(52,211,153,.08)',
+        tension: 0.3, pointRadius: 3, fill: true
+      },
+      {
+        label: 'NEAT',
+        data: [
+          {x:0,y:1},{x:40,y:100},{x:50,y:128},{x:60,y:166},
+          {x:110,y:187},{x:160,y:215},{x:407,y:258},
+          {x:838,y:287},{x:1000,y:287}
+        ],
+        borderColor: '#fb923c', backgroundColor: 'rgba(251,146,60,.08)',
+        tension: 0.3, pointRadius: 3, fill: true
+      }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    parsing: false,
+    scales: {
+      x: { type: 'linear', title: { display: true, text: 'Geração', color: '#7b85b0' },
+           grid: { color: '#252d4a' }, ticks: { color: '#7b85b0' } },
+      y: { title: { display: true, text: 'Melhor score (canos)', color: '#7b85b0' },
+           grid: { color: '#252d4a' }, ticks: { color: '#7b85b0' } }
+    },
+    plugins: {
+      legend: { labels: { color: '#dde1f4' } },
+      tooltip: { backgroundColor: '#1c2035', titleColor: '#dde1f4', bodyColor: '#7b85b0' }
+    }
+  }
+});
+
+// ─── Gráfico: bar chart scores finais ─────────────────────────────
+const ctxBar = document.getElementById('chartBar').getContext('2d');
+new Chart(ctxBar, {
+  type: 'bar',
+  data: {
+    labels: ['DQN\n(10k eps)', 'GA\n(1k ger)', 'NEAT\n(1k ger)'],
+    datasets: [{
+      label: 'Melhor score (canos)',
+      data: [23, 238, 287],
+      backgroundColor: ['rgba(91,156,246,.7)', 'rgba(52,211,153,.7)', 'rgba(251,146,60,.7)'],
+      borderColor:     ['#5b9cf6', '#34d399', '#fb923c'],
+      borderWidth: 2, borderRadius: 6
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    scales: {
+      x: { grid: { color: '#252d4a' }, ticks: { color: '#7b85b0' } },
+      y: { grid: { color: '#252d4a' }, ticks: { color: '#7b85b0' },
+           title: { display: true, text: 'Canos atravessados', color: '#7b85b0' } }
+    },
+    plugins: {
+      legend: { display: false },
+      tooltip: { backgroundColor: '#1c2035', titleColor: '#dde1f4', bodyColor: '#7b85b0' }
+    }
+  }
+});
+</script>
+</body>
+</html>

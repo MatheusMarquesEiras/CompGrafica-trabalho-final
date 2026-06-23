@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 from OpenGL.GL import *  # noqa: F401,F403
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 
 # Shaders minimos para desenhar um quad texturizado em 2D.
 VERTEX_SRC = """
@@ -57,7 +57,8 @@ def create_program(vertex_src: str = VERTEX_SRC, fragment_src: str = FRAGMENT_SR
 def load_texture(path: str | Path) -> int:
     """Carrega um PNG com Pillow e devolve o id de textura OpenGL."""
     img = Image.open(path).convert("RGBA")
-    img = img.transpose(Image.FLIP_TOP_BOTTOM)  # OpenGL tem a origem embaixo
+    # Sem flip: a projecao ortografica ja inverte Y (ortho bottom=height, top=0),
+    # entao o flip duplo viraria as texturas de cabeca para baixo.
     data = np.array(img, dtype=np.uint8)
 
     tex = glGenTextures(1)
@@ -67,3 +68,35 @@ def load_texture(path: str | Path) -> int:
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, img.width, img.height, 0,
                  GL_RGBA, GL_UNSIGNED_BYTE, data)
     return tex
+
+
+def _find_font(size: int):
+    for p in ["C:/Windows/Fonts/arialbd.ttf",
+              "C:/Windows/Fonts/arial.ttf",
+              "C:/Windows/Fonts/verdana.ttf"]:
+        try:
+            return ImageFont.truetype(p, size)
+        except Exception:
+            pass
+    return ImageFont.load_default()
+
+
+def make_text_texture(text: str, size: int = 36,
+                      fg: tuple = (255, 255, 255, 255),
+                      sh: tuple = (0, 0, 0, 200)) -> tuple[int, int, int]:
+    """Renderiza texto com Pillow e devolve (tex_id, largura, altura)."""
+    font = _find_font(size)
+    bb = ImageDraw.Draw(Image.new("RGBA", (1, 1))).textbbox((0, 0), text, font=font)
+    tw, th = max(bb[2] - bb[0] + 6, 1), max(bb[3] - bb[1] + 6, 1)
+    img = Image.new("RGBA", (tw, th), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.text((2, 2), text, font=font, fill=sh)
+    d.text((0, 0), text, font=font, fill=fg)
+    data = np.array(img, dtype=np.uint8)
+    tex = glGenTextures(1)
+    glBindTexture(GL_TEXTURE_2D, tex)
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, tw, th, 0,
+                 GL_RGBA, GL_UNSIGNED_BYTE, data)
+    return tex, tw, th
