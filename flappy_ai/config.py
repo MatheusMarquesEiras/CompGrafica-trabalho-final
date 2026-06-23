@@ -38,7 +38,7 @@ class GameConfig:
 
 @dataclass
 class TrainConfig:
-    episodes: int        = 100_000  # total de partidas jogadas
+    episodes: int        = 10_000   # total de partidas jogadas
     gamma: float         = 0.99     # fator de desconto de recompensa futura
     lr: float            = 1e-3     # learning rate do otimizador Adam
     batch_size: int      = 128      # amostras do buffer por passo de treino
